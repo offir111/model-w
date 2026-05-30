@@ -1,0 +1,37 @@
+name: Model W Scanner
+
+on:
+  schedule:
+    - cron: '0 * * * *'     # כל שעה בדיוק (מעקב פוזיציות + סריקה)
+    - cron: '30 * * * *'    # כל שעה ב-:30 (מעקב פוזיציות בלבד)
+  workflow_dispatch:         # הפעלה ידנית מ-GitHub
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run Model W (monitor + scan)
+        env:
+          KUCOIN_API_KEY: ${{ secrets.KUCOIN_API_KEY }}
+          KUCOIN_API_SECRET: ${{ secrets.KUCOIN_API_SECRET }}
+          KUCOIN_PASSPHRASE: ${{ secrets.KUCOIN_PASSPHRASE }}
+        run: python crypto_scanner.py
+
+      - name: Save results to GitHub
+        run: |
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          mkdir -p data
+          git add data/open_positions.json data/performance_log.json 2>/dev/null || true
+          git add data/signals_*.json 2>/dev/null || true
+          git diff --staged --quiet || git commit -m "bot: model-w update $(date -u '+%Y-%m-%d %H:%M UTC')"
+          git push || true
